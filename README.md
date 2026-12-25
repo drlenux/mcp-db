@@ -1,5 +1,7 @@
 # db-mcp
 
+**Русский** | [English](README.en.md)
+
 MCP-сервер на Python для PostgreSQL, MySQL, MariaDB и SQLite. Подключения лежат в зашифрованном хранилище, мастер-пароль вводит пользователь в TUI. Работает на macOS и Linux.
 
 ## Установка
