@@ -5,7 +5,7 @@ PORT ?= 8000
 CLIENT ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help sync tui lock import run http setup cursor codex claude test
+.PHONY: help sync tui lock import run http setup cursor codex claude test binary
 
 help:
 	@printf '%s\n' \
@@ -20,7 +20,8 @@ help:
 		'make codex                прописать сервер в Codex' \
 		'make claude               прописать сервер в Claude Code' \
 		'make sync                 поставить зависимости' \
-		'make test                 pytest'
+		'make test                 pytest' \
+		'make binary               собрать dist/db-mcp для этой системы'
 
 sync:
 	uv sync --extra dev
@@ -52,3 +53,10 @@ cursor codex claude:
 
 test: sync
 	uv run pytest -q
+
+binary: sync
+	uv run --with pyinstaller==6.22.3 pyinstaller --onefile --name db-mcp --noconfirm --clean \
+		--distpath "$(ROOT)/dist" --workpath "$(ROOT)/build" --specpath "$(ROOT)/build" \
+		--paths "$(ROOT)" --collect-submodules textual --collect-data textual --collect-submodules sqlglot \
+		--collect-all psycopg_binary --hidden-import pymysql --copy-metadata mcp \
+		"$(ROOT)/packaging/entry.py"
