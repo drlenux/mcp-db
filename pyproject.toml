@@ -1,6 +1,6 @@
 [project]
 name = "db-mcp"
-version = "0.1.0"
+version = "1.0.0"
 description = "MCP-сервер для PostgreSQL, MySQL, MariaDB и SQLite с зашифрованным хранилищем подключений"
 readme = "README.md"
 license = "MIT"

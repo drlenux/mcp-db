@@ -1,50 +1,52 @@
 # db-mcp
 
-**Русский** | [English](README.en.md)
+**English** | [Українська](README.uk.md) | [Русский](README.ru.md)
 
-MCP-сервер на Python для PostgreSQL, MySQL, MariaDB и SQLite. Подключения лежат в зашифрованном хранилище, мастер-пароль вводит пользователь в TUI. Работает на macOS и Linux.
+A Python MCP server for PostgreSQL, MySQL, MariaDB and SQLite. Connections are kept in an encrypted vault, and you enter the master password yourself in a TUI. Runs on macOS and Linux.
 
-## Установка
+The TUI, tool descriptions and error messages are currently in Russian.
+
+## Installation
 
 ```bash
 cd mcp-db
-make sync
-make tui      # первый запуск попросит придумать мастер-пароль
+make sync     # needs uv
+make tui      # the first run asks you to choose a master password
 ```
 
-Перенести старый `settings.yaml`: `make import FILE=settings.yaml`. После проверки удалите файл, пароли в нём открытым текстом.
+To move an existing `settings.yaml` into the vault, run `make import FILE=settings.yaml`. Check the connections, then delete the file: its passwords are in plain text.
 
 ## TUI
 
-`make tui` или `.venv/bin/db-mcp tui`. Клавиши: `a` добавить, `e` изменить, `d` удалить, `t` проверить соединение, `l` запереть, `q` выйти.
+Run `make tui` or `.venv/bin/db-mcp tui`. Keys: `a` add, `e` edit, `d` delete, `t` test the connection, `l` lock, `q` quit.
 
-- **Подключения**: список и результат проверки.
-- **Статус**: открыто ли хранилище и какие MCP-серверы запущены.
-- **Журнал**: операции всех серверов, их время и ошибки. Текста SQL и данных в журнале нет.
+- **Подключения (Connections)**: the list of connections and their test results.
+- **Статус (Status)**: whether the vault is unlocked and which MCP servers are running.
+- **Журнал (Log)**: operations from all servers, with timings and errors. SQL text and data are never logged.
 
-Правки действуют со следующего запроса, перезапускать клиент не нужно.
+Changes apply from the next query, with no need to restart the client.
 
-## Как хранятся пароли
+## How passwords are stored
 
-- Всё лежит в `~/.db-mcp` (другой каталог: `--home` или `MCP_DB_HOME`). Хранилище `vault.db` — это SQLite, где каждая запись вместе с именем зашифрована AES-256-GCM. Ключ выводится из мастер-пароля через scrypt.
-- MCP-сервер запускает клиент, и спросить пароль ему негде. Поэтому после ввода пароля ключ держит в памяти фоновый процесс, как `ssh-agent`. Он живёт и после выхода из TUI, до `l`, `make lock` или перезагрузки.
-- Пока хранилище заперто, инструменты отвечают просьбой открыть TUI. Модель пароль не видит.
-- Забытый мастер-пароль восстановить нельзя.
-- Пока хранилище открыто, ключ может прочитать любой процесс вашего пользователя, в том числе агент с доступом к терминалу. От него защищают только права роли в самой базе.
+- Everything lives in `~/.db-mcp` (use `--home` or `MCP_DB_HOME` to change it). The vault, `vault.db`, is a SQLite file in which every record, including the connection name, is encrypted with AES-256-GCM. The key is derived from the master password with scrypt.
+- The MCP server is started by the client and has no terminal to ask for a password. So once you enter it, a background process keeps the key in memory, much like `ssh-agent`. It keeps running after you quit the TUI, until you press `l`, run `make lock` or reboot.
+- While the vault is locked, the tools reply with a request to open the TUI. The model never sees the password.
+- A forgotten master password cannot be recovered.
+- While the vault is unlocked, any process running as your user can read the key, including an agent with terminal access. Only the permissions of the database role itself protect against that.
 
-SSH-сервер должен быть в `~/.ssh/known_hosts`: подключитесь к нему один раз вручную.
+The SSH server must be listed in `~/.ssh/known_hosts`: connect to it manually once.
 
-## Запуск
+## Running
 
 ```bash
-make run     # stdio, тот же процесс, который подключают клиенты
-make http    # http://127.0.0.1:8000/mcp, без авторизации
+make run     # stdio, the same process that clients start
+make http    # http://127.0.0.1:8000/mcp, no authentication
 make help
 ```
 
-## Клиент
+## Clients
 
-`make setup` спрашивает, куда записать сервер `db`. Без вопроса:
+`make setup` asks where to register the `db` server. To skip the question:
 
 ```bash
 make cursor
@@ -53,23 +55,23 @@ make claude
 make setup CLIENT=all
 ```
 
-Cursor пишет `~/.cursor/mcp.json` и `.cursor/mcp.json` этого проекта, остальные серверы в файле не трогает. Codex вызывает `codex mcp add` (`~/.codex/config.toml`). Claude Code вызывает `claude mcp add --scope user`, сервер виден во всех проектах. После записи откройте новый сеанс клиента.
+For Cursor, it writes `~/.cursor/mcp.json` and this project's `.cursor/mcp.json`, leaving other servers in those files alone. For Codex, it runs `codex mcp add` (`~/.codex/config.toml`). For Claude Code, it runs `claude mcp add --scope user`, which makes the server available in all projects. Start a new client session afterwards.
 
-## Инструменты
+## Tools
 
-| Инструмент | Что делает |
+| Tool | What it does |
 | --- | --- |
-| `db_list_connections` | Имена подключений, базы и `allow`. Паролей нет. |
-| `db_list_schemas` | Схемы PostgreSQL. Для MySQL и SQLite это сама база. |
-| `db_list_tables` | Таблицы и представления, с `limit` / `offset`. |
-| `db_describe_table` | Колонки, первичный ключ, индексы. |
-| `db_query` | Один `SELECT` / `SHOW` / `DESCRIBE` / `EXPLAIN`, если есть `allow: select`. Без commit. |
-| `db_execute` | Один `INSERT` / `UPDATE` / `DELETE` / `TRUNCATE` / `DROP` / `CREATE` / `ALTER`, если эта операция есть в `allow`. |
+| `db_list_connections` | Connection names, databases and `allow`. No passwords. |
+| `db_list_schemas` | PostgreSQL schemas. For MySQL this is the database itself, for SQLite it is `main`. |
+| `db_list_tables` | Tables and views, with `limit` / `offset`. |
+| `db_describe_table` | Columns, primary key and indexes. |
+| `db_query` | A single `SELECT` / `SHOW` / `DESCRIBE` / `EXPLAIN`, if the connection has `allow: select`. Never commits. |
+| `db_execute` | A single `INSERT` / `UPDATE` / `DELETE` / `TRUNCATE` / `DROP` / `CREATE` / `ALTER`, if that operation is in `allow`. |
 
-Несколько операторов через `;` отклоняются. `COPY`, `ATTACH`, `INTO OUTFILE` и функции вроде `pg_read_file` тоже. Каждый `db_execute` — отдельная транзакция.
+Multiple statements separated by `;` are rejected, as are `COPY`, `ATTACH`, `INTO OUTFILE` and functions such as `pg_read_file`. Each `db_execute` call is a separate transaction.
 
-`allow` проверяется для всего оператора: `INSERT` с `DELETE` внутри CTE или с `ON CONFLICT DO UPDATE` требует обеих операций. `db_query` вдобавок открывает транзакцию только на чтение. `allow` не заменяет права в базе: `create` позволяет создать функцию с любым кодом, поэтому для важных баз заведите роль с минимальными правами.
+`allow` is checked against the whole statement: an `INSERT` with a `DELETE` inside a CTE, or with `ON CONFLICT DO UPDATE`, needs both operations. `db_query` also opens a read-only transaction. `allow` does not replace database permissions: `create` lets the client define a function containing any code, so use a least-privilege role for databases that matter.
 
-## Лицензия
+## License
 
 [MIT](LICENSE)
