@@ -1,0 +1,76 @@
+name: Linux binaries
+
+on:
+  push:
+    tags: ["[0-9]*", "v[0-9]*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Существующий тег, к релизу которого приложить бинарники
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          # Старая Ubuntu намеренно: бинарник не запустится на системе с glibc старше сборочной.
+          - { arch: x86_64, runner: ubuntu-22.04 }
+          - { arch: arm64, runner: ubuntu-22.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      UV_PYTHON: "3.14"
+      UV_PYTHON_PREFERENCE: only-managed
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      # В теге 1.0.0 ещё нет файлов сборки, берём их из ветки, где запущен workflow.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tooling
+          persist-credentials: false
+      - run: |
+          test -f packaging/smoke.py || cp -R tooling/Makefile tooling/packaging .
+          rm -rf tooling
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: make binary
+      - run: uv run python packaging/smoke.py dist/db-mcp
+      - name: Pack
+        env:
+          NAME: db-mcp-${{ env.TAG }}-linux-${{ matrix.arch }}.tar.gz
+        run: |
+          mkdir out
+          tar --owner=0 --group=0 -czf "out/$NAME" -C dist db-mcp -C .. LICENSE
+          cd out && sha256sum "$NAME" > "$NAME.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-${{ matrix.arch }}
+          path: out/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: out
+          merge-multiple: true
+      - run: |
+          gh release view "$TAG" >/dev/null 2>&1 ||
+            gh release create "$TAG" --verify-tag --generate-notes
+          gh release upload "$TAG" out/* --clobber
