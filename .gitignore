@@ -1,0 +1,37 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+
+# Подключения, пароли и данные
+settings*.yaml
+settings*.yml
+!settings.example.yaml
+.env
+.env.*
+.db-mcp/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.log
+*.log.*
+*.sock
+
+# Локальные конфиги клиентов: в них абсолютные пути этой машины
+.cursor/
+.claude/settings.local.json
+
+# Система и редакторы
+.DS_Store
+.idea/
+.vscode/
